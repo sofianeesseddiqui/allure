@@ -219,7 +219,7 @@ main>section.on{display:block;animation:fade .2s ease}
   </div>
   <p class="muted" style="margin:8px 4px">Garmin Connect sur ordinateur : Activités, Toutes les activités, Exporter CSV. Seuls les 7 derniers jours sont importés, sans doublons.</p>
   <input type="file" id="gFile" accept=".csv,.tcx" multiple hidden>
-  <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+  <input type="file" id="camIn" accept="image/*" hidden>
 </div></section>
 
 <!-- COURSES -->
@@ -278,7 +278,7 @@ let toastT;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('o
 /* ---------- données ---------- */
 const KEY='allure:v1';
 const blank=()=>({pending:null,profile:{sex:'',age:'',h:'',w:'',goal:'',act:'1.375',def:'500'},weights:[],days:{},shop:null,recents:[]});
-let st;try{st=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){st=blank()}
+let st;try{const v=JSON.parse(localStorage.getItem(KEY));st=v?{...blank(),...v}:blank()}catch(e){st=blank()}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){toast('Stockage plein')}};
 const day=k=>st.days[k]||(st.days[k]={meals:[],sport:[],water:0});
 const peek=k=>st.days[k]||{meals:[],sport:[],water:0};
@@ -638,10 +638,15 @@ function keySheet(m){
 const parseCode=t=>{const m=String(t||'').match(/ALLURE1\|([a-z]{3})\|(\d+)\|(\d*)\|([^\n]*)/);return m?{m:m[1],k:+m[2],p:+m[3]||0,n:m[4].trim().slice(0,80)||'Repas'}:null};
 function pasteSheet(){
   const pend=st.pending;
-  sheet('Repas analysé',`<div style="display:grid;gap:12px;padding-top:4px"><button class="btn" id="pgo">Coller le résultat</button><input class="in" id="ptx" placeholder="Ou colle le code ici" autocomplete="off"><p class="muted" id="pmsg">Le code a été copié par le bouton « Copier pour Allure ».</p></div>`,{left:'Plus tard'});
-  const use=t=>{const r=parseCode(t);if(!r){$('pmsg').textContent='Aucun résultat trouvé dans le presse-papier. Refais « Copier pour Allure » puis reviens.';return}confirmPhoto(r,pend)};
-  $('pgo').onclick=async()=>{try{use(await navigator.clipboard.readText())}catch(e){$('pmsg').textContent='Collage refusé : appuie longuement dans le champ ci-dessus puis « Coller ».';$('ptx').focus()}};
+  sheet('Repas analysé',`<div style="display:grid;gap:12px;padding-top:4px"><button class="btn" id="pgo">Ajouter le repas analysé</button><p class="muted" id="pmsg" style="margin:0">Si l'iPhone affiche « Coller », appuie dessus.</p><input class="in" id="ptx" placeholder="Ou colle le code ici" autocomplete="off"></div>`,{left:'Plus tard'});
+  const use=t=>{const r=parseCode(t);if(!r){$('pmsg').textContent='Aucun résultat trouvé. Dans Claude, appuie sur « Valider et envoyer à Allure » puis reviens.';return}addPhoto(r,pend)};
+  $('pgo').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch(e){t=null}if(t!=null){use(t);return}{$('pmsg').textContent='Appuie longuement dans le champ ci-dessous, puis « Coller ».';$('ptx').focus()}};
   $('ptx').oninput=e=>use(e.target.value);
+}
+function addPhoto(r,pend){
+  const m=(pend&&pend.m)||(momL[r.m]?r.m:'dej'),dk=(pend&&pend.day)||today(),id=uid();
+  cur=dk;day(dk).meals.push({id,m,at:Date.now(),n:r.n,k:r.k,p:r.p,p_txt:'Photo'});st.pending=null;persist();renderAll();closeSheet();
+  toast(r.n+' · '+fmt(r.k)+' kcal ajoutées');
 }
 function confirmPhoto(r,pend){
   const m=(pend&&pend.m)||(momL[r.m]?r.m:'dej'),dk=(pend&&pend.day)||today();
