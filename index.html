@@ -255,13 +255,14 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmt=n=>Math.round(n).toLocaleString('fr-FR');
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const CHEV='<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2"><path d="m1 1 5.5 5.5L1 12"/></svg>';
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const PLUS='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg>';
 const TICK='<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>';
 let toastT;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1800)};
 
 /* ---------- données ---------- */
 const KEY='allure:v1';
-const blank=()=>({profile:{sex:'',age:'',h:'',w:'',goal:'',act:'1.375',def:'500'},weights:[],days:{},shop:null,recents:[]});
+const blank=()=>({pending:null,profile:{sex:'',age:'',h:'',w:'',goal:'',act:'1.375',def:'500'},weights:[],days:{},shop:null,recents:[]});
 let st;try{st=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){st=blank()}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){toast('Stockage plein')}};
 const day=k=>st.days[k]||(st.days[k]={meals:[],sport:[],water:0});
@@ -538,15 +539,39 @@ function renderDay(){
   const pg=protGoal(),pn=sum(d.meals,'p');$('pNow').textContent=fmt(pn);$('pGoal').textContent=pg;$('pBar').style.width=Math.min(100,pn/pg*100)+'%';
   $('setup').innerHTML=ready()?'':`<button class="card banner" id="goSetup" style="width:100%;text-align:left;margin-bottom:12px"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span class="main" style="flex:1;display:grid"><b style="font-weight:600">Compléter le profil</b><span class="muted">Objectif calculé à partir de la taille, du poids et de l'âge</span></span>${CHEV}</button>`;
   if($('goSetup'))$('goSetup').onclick=()=>go('profil');
-  $('meals').innerHTML=MOM.map(([m,l])=>{const it=d.meals.filter(x=>x.m===m);return`<div class="list" style="margin-top:12px"><div class="meal-h"><span class="t">${l}</span><span class="k">${it.length?fmt(sum(it,'k'))+' kcal':''}</span><button class="plus" data-add="${m}" aria-label="Ajouter : ${l}">${PLUS}</button></div>${it.map(x=>`<button class="row" data-edit="${esc(x.id)}"><div class="main"><span class="t">${esc(x.n)}</span><span class="s">${esc([x.p_txt,x.p?fmt(x.p)+' g prot.':''].filter(Boolean).join(' · '))}</span></div><span class="v">${fmt(x.k)}</span></button>`).join('')}</div>`}).join('');
+  $('meals').innerHTML=MOM.map(([m,l])=>{const it=d.meals.filter(x=>x.m===m);return`<div class="list" style="margin-top:12px"><div class="meal-h"><span class="t">${l}</span><span class="k">${it.length?fmt(sum(it,'k'))+' kcal':''}</span><button class="plus" data-photo="${m}" aria-label="Photo : ${l}">${CAM}</button><button class="plus" data-add="${m}" aria-label="Ajouter : ${l}">${PLUS}</button></div>${it.map(x=>`<button class="row" data-edit="${esc(x.id)}"><div class="main"><span class="t">${esc(x.n)}</span><span class="s">${esc([x.p_txt,x.p?fmt(x.p)+' g prot.':''].filter(Boolean).join(' · '))}</span></div><span class="v">${fmt(x.k)}</span></button>`).join('')}</div>`}).join('');
   const w=d.water||0;$('wTxt').textContent=`${w} / 8 verres`;
   $('water').innerHTML=Array.from({length:8},(_,i)=>`<button class="${i<w?'on':''}" data-w="${i+1}" aria-label="${i+1} verres"><svg viewBox="0 0 22 28"><path d="M11 1C11 1 2 12 2 18a9 9 0 0 0 18 0C20 12 11 1 11 1z" fill="currentColor"/></svg></button>`).join('');
-  $('photoRow').innerHTML=navigator.onLine?`<div class="list" style="margin-top:24px"><a class="row" href="https://claude.ai/artifact/7mppbPC1rengP5EvgWZhbL" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="main"><span class="t">Analyser un repas en photo</span><span class="s">Nécessite une connexion</span></div>${CHEV}</a></div>`:'';
 }
 $('prevD').onclick=()=>{cur=addDays(cur,-1);renderDay()};
 $('nextD').onclick=()=>{if(cur<today()){cur=addDays(cur,1);renderDay()}};
 $('water').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const d=day(cur),n=+b.dataset.w;d.water=d.water===n?n-1:n;persist();renderDay()};
-$('meals').onclick=e=>{const a=e.target.closest('[data-add]'),ed=e.target.closest('[data-edit]');if(a)addFood(a.dataset.add);if(ed)editFood(ed.dataset.edit)};
+$('meals').onclick=e=>{const a=e.target.closest('[data-add]'),ed=e.target.closest('[data-edit]'),ph=e.target.closest('[data-photo]');if(a)addFood(a.dataset.add);if(ed)editFood(ed.dataset.edit);if(ph)photo(ph.dataset.photo)};
+
+/* ---------- photo : analyse en ligne, retour par le presse-papier ---------- */
+const PHOTO_URL='https://claude.ai/artifact/7mppbPC1rengP5EvgWZhbL';
+function photo(m){
+  if(!navigator.onLine){toast('Connexion nécessaire pour la photo');return}
+  st.pending={m,at:Date.now(),day:cur};persist();
+  sheet('Photo du repas',`<div style="display:grid;gap:14px;padding-top:4px"><div class="list"><div class="row"><span class="plus" style="background:var(--fill);color:var(--ink)">1</span><span class="main t" style="white-space:normal">Prendre la photo dans l'analyseur</span></div><div class="row"><span class="plus" style="background:var(--fill);color:var(--ink)">2</span><span class="main t" style="white-space:normal">Appuyer sur « Copier pour Allure »</span></div><div class="row"><span class="plus" style="background:var(--fill);color:var(--ink)">3</span><span class="main t" style="white-space:normal">Revenir ici : le repas s'ajoute en un geste</span></div></div><a class="btn" id="phGo" href="${PHOTO_URL}#allure-${m}" target="_blank" rel="noopener" style="text-decoration:none">Ouvrir l'analyseur</a></div>`,{left:'Fermer'});
+  $('phGo').onclick=()=>setTimeout(closeSheet,400);
+}
+const parseCode=t=>{const m=String(t||'').match(/ALLURE1\|([a-z]{3})\|(\d+)\|(\d*)\|([^\n]*)/);return m?{m:m[1],k:+m[2],p:+m[3]||0,n:m[4].trim().slice(0,80)||'Repas'}:null};
+function pasteSheet(){
+  const pend=st.pending;
+  sheet('Repas analysé',`<div style="display:grid;gap:12px;padding-top:4px"><button class="btn" id="pgo">Coller le résultat</button><input class="in" id="ptx" placeholder="Ou colle le code ici" autocomplete="off"><p class="muted" id="pmsg">Le code a été copié par le bouton « Copier pour Allure ».</p></div>`,{left:'Plus tard'});
+  const use=t=>{const r=parseCode(t);if(!r){$('pmsg').textContent='Aucun résultat trouvé dans le presse-papier. Refais « Copier pour Allure » puis reviens.';return}confirmPhoto(r,pend)};
+  $('pgo').onclick=async()=>{try{use(await navigator.clipboard.readText())}catch(e){$('pmsg').textContent='Collage refusé : appuie longuement dans le champ ci-dessus puis « Coller ».';$('ptx').focus()}};
+  $('ptx').oninput=e=>use(e.target.value);
+}
+function confirmPhoto(r,pend){
+  const m=(pend&&pend.m)||(momL[r.m]?r.m:'dej'),dk=(pend&&pend.day)||today();
+  sheet(momL[m],`<div style="display:grid;gap:14px;padding-top:4px"><div style="font-size:22px;font-weight:700">${esc(r.n)}</div><div style="display:flex;gap:10px"><input class="in" id="ck" type="number" inputmode="numeric" value="${r.k}" aria-label="Calories"><input class="in" id="cp" type="number" inputmode="numeric" value="${r.p}" aria-label="Protéines (g)"></div><p class="muted">Calories, puis protéines en grammes. Corrige si besoin.</p></div>`,{right:'Ajouter',onRight:()=>{
+    const k=Math.round(+$('ck').value)||r.k;cur=dk;day(dk).meals.push({id:uid(),m,at:Date.now(),n:r.n,k,p:Math.round(+$('cp').value)||0,p_txt:'Photo'});st.pending=null;persist();renderAll();toast(fmt(k)+' kcal ajoutées')}});
+  $('shL').onclick=()=>{st.pending=null;persist();closeSheet();$('shL').onclick=closeSheet};
+}
+function checkPending(){const p=st.pending;if(document.visibilityState!=='visible'||!p)return;if(Date.now()-p.at>2*3600e3){st.pending=null;persist();return}if(!$('sheet').classList.contains('on'))pasteSheet()}
+document.addEventListener('visibilitychange',()=>setTimeout(checkPending,300));
 
 /* ajout d'aliment */
 let afMode='search';
@@ -566,7 +591,8 @@ function drawAF(m,q=''){
     };
     $('afq').oninput=list;list();
   }else if(afMode==='manual'){
-    b.innerHTML=`<div style="display:grid;gap:10px"><input class="in" id="mn" placeholder="Nom"><input class="in" id="mk" type="number" inputmode="numeric" placeholder="Calories (kcal)"><input class="in" id="mp" type="number" inputmode="numeric" placeholder="Protéines (g), facultatif"><button class="btn" id="mok">Ajouter</button></div><p class="muted" style="margin-top:10px">Les valeurs figurent au dos des emballages.</p>`;
+    b.innerHTML=`<div style="display:grid;gap:10px"><input class="in" id="mn" placeholder="Nom"><input class="in" id="mk" type="number" inputmode="numeric" placeholder="Calories (kcal)"><input class="in" id="mp" type="number" inputmode="numeric" placeholder="Protéines (g), facultatif"><button class="btn" id="mok">Ajouter</button><button class="btn sec" id="mpaste">Coller un résultat photo</button></div><p class="muted" style="margin-top:10px">Les valeurs figurent au dos des emballages.</p>`;
+    $('mpaste').onclick=()=>{st.pending={m,at:Date.now(),day:cur};persist();pasteSheet()};
     $('mok').onclick=()=>{const k=Math.round(+$('mk').value);if(!k){$('mk').focus();return}push(m,{n:$('mn').value.trim()||'Aliment',k,p:Math.round(+$('mp').value)||0,p_txt:'Saisie libre'});closeSheet()};
   }else{
     const r=RECIPES;
@@ -710,7 +736,7 @@ function go(t){if(!TABS.some(x=>x[0]===t))t='jour';document.querySelectorAll('ma
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)go(b.dataset.t)};
 
 function renderAll(){renderDay();renderRecipes();renderSport();renderShop();renderProfile()}
-renderAll();go(location.hash.slice(1)||'jour');
+renderAll();go(location.hash.slice(1)||'jour');setTimeout(checkPending,600);
 let lastDay=today();
 const tick=()=>{if(today()!==lastDay){if(cur===lastDay)cur=today();lastDay=today();renderAll()}};
 setInterval(tick,60000);document.addEventListener('visibilitychange',tick);
