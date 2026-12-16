@@ -638,7 +638,8 @@ function keySheet(m){
 const parseCode=t=>{const m=String(t||'').match(/ALLURE1\|([a-z]{3})\|(\d+)\|(\d*)\|([^\n]*)/);return m?{m:m[1],k:+m[2],p:+m[3]||0,n:m[4].trim().slice(0,80)||'Repas'}:null};
 function pasteSheet(){
   const pend=st.pending;
-  sheet('Repas analysé',`<div style="display:grid;gap:12px;padding-top:4px"><button class="btn" id="pgo">Ajouter le repas analysé</button><p class="muted" id="pmsg" style="margin:0">Si l'iPhone affiche « Coller », appuie dessus.</p><input class="in" id="ptx" placeholder="Ou colle le code ici" autocomplete="off"></div>`,{left:'Plus tard'});
+  sheet('Repas analysé',`<div style="display:grid;gap:12px;padding-top:4px"><button class="btn" id="pgo">Ajouter le repas analysé</button><p class="muted" id="pmsg" style="margin:0">Si l'iPhone affiche « Coller », appuie dessus.</p><input class="in" id="ptx" placeholder="Ou colle le code ici" autocomplete="off"></div>`,{left:'Annuler'});
+  $('shL').onclick=()=>{st.pending=null;persist();closeSheet();$('shL').onclick=closeSheet};
   const use=t=>{const r=parseCode(t);if(!r){$('pmsg').textContent='Aucun résultat trouvé. Dans Claude, appuie sur « Valider et envoyer à Allure » puis reviens.';return}addPhoto(r,pend)};
   $('pgo').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch(e){t=null}if(t!=null){use(t);return}{$('pmsg').textContent='Appuie longuement dans le champ ci-dessous, puis « Coller ».';$('ptx').focus()}};
   $('ptx').oninput=e=>use(e.target.value);
