@@ -204,7 +204,7 @@ main>section.on{display:block;animation:fade .2s ease}
 <section id="sport"><div class="wrap">
   <div class="top"><div><div class="eyebrow">7 derniers jours</div><h1>Activité</h1></div><button class="plus" id="addEx" aria-label="Ajouter une séance" style="width:36px;height:36px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button></div>
   <div class="card">
-    <div class="kpis"><div><b id="kS">0</b><span>séances / 4</span></div><div><b id="kM">0</b><span>minutes</span></div><div><b id="kK">0</b><span>kcal</span></div></div>
+    <div class="kpis"><div><b id="kS">0</b><span id="kSg">séances / 4</span></div><div><b id="kM">0</b><span>minutes</span></div><div><b id="kK">0</b><span>kcal</span></div></div>
     <div class="week" id="week"></div>
   </div>
   <div class="hd"><h2>Séances</h2></div>
@@ -274,7 +274,7 @@ let toastT;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('o
 
 /* ---------- données ---------- */
 const KEY='allure:v1';
-const blank=()=>({pending:null,profile:{sex:'',age:'',h:'',w:'',goal:'',act:'1.375',def:'500'},weights:[],days:{},shop:null,recents:[]});
+const blank=()=>({pending:null,profile:{sex:'',age:'',h:'',w:'',goal:'',act:'1.375',def:'500',kcal:'',sess:'4'},weights:[],days:{},shop:null,recents:[]});
 let st;try{const v=JSON.parse(localStorage.getItem(KEY));st=v?{...blank(),...v}:blank()}catch(e){st=blank()}delete st.apiKey;
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){toast('Stockage plein')}};
 const day=k=>st.days[k]||(st.days[k]={meals:[],sport:[],water:0});
@@ -286,8 +286,11 @@ const ready=()=>{const p=st.profile;return p.sex&&+p.age&&+p.h&&+p.w};
 function target(){
   const p=st.profile;if(!ready())return 2000;
   const bmr=10*p.w+6.25*p.h-5*p.age+(p.sex==='h'?5:-161);
+  if(+p.kcal>=1200)return Math.round(+p.kcal);
   return Math.max(Math.round(bmr*(+p.act)-(+p.def)),p.sex==='f'?1200:1500);
 }
+function deficit(){const p=st.profile;if(!ready())return +p.def||500;const bmr=10*p.w+6.25*p.h-5*p.age+(p.sex==='h'?5:-161);return Math.max(0,Math.round(bmr*(+p.act)-target()))}
+const sessGoal=()=>+st.profile.sess||4;
 const protGoal=()=>Math.round((+st.profile.goal||+st.profile.w||70)*2);
 const sum=(a,f)=>a.reduce((s,x)=>s+(+x[f]||0),0);
 
@@ -654,7 +657,7 @@ const last7=()=>Array.from({length:7},(_,i)=>addDays(today(),i-6));
 function renderSport(){
   const ks=last7(),ss=ks.map(k=>peek(k).sport);
   const n=ss.reduce((a,s)=>a+s.length,0),mn=ss.reduce((a,s)=>a+sum(s,'min'),0),kc=ss.reduce((a,s)=>a+sum(s,'k'),0);
-  $('kS').textContent=n;$('kM').textContent=fmt(mn);$('kK').textContent=fmt(kc);
+  $('kS').textContent=n;$('kSg').textContent='séances / '+sessGoal();$('kM').textContent=fmt(mn);$('kK').textContent=fmt(kc);
   const mx=Math.max(45,...ss.map(s=>sum(s,'min')));
   $('week').innerHTML=ks.map((k,i)=>{const v=sum(ss[i],'min');return`<div class="${k===today()?'now':''}"><i class="${v?'on':''}" style="height:${Math.max(6,v/mx*86)}px"></i>${fromKey(k).toLocaleDateString('fr-FR',{weekday:'narrow'})}</div>`}).join('');
   const all=ks.slice().reverse().flatMap(k=>peek(k).sport.map(s=>({...s,day:k})));
@@ -716,17 +719,17 @@ $('cMenu').onclick=()=>{
 };
 
 /* ---------- profil ---------- */
-const PF=[['sex','Sexe','select',[['','Choisir'],['h','Homme'],['f','Femme']]],['age','Âge','number','ans'],['h','Taille','number','cm'],['w','Poids actuel','decimal','kg'],['goal','Objectif','decimal','kg'],['act','Activité quotidienne','select',[['1.2','Sédentaire'],['1.375','Légère'],['1.55','Modérée'],['1.725','Élevée']]],['def','Rythme','select',[['300','Doux, −0,3 kg/sem.'],['500','Normal, −0,5 kg/sem.'],['750','Rapide, −0,7 kg/sem.']]]];
+const PF=[['sex','Sexe','select',[['','Choisir'],['h','Homme'],['f','Femme']]],['age','Âge','number','ans'],['h','Taille','number','cm'],['w','Poids actuel','decimal','kg'],['goal','Objectif','decimal','kg'],['act','Activité quotidienne','select',[['1.2','Sédentaire'],['1.375','Légère'],['1.55','Modérée'],['1.725','Élevée']]],['def','Rythme','select',[['300','Doux, −0,3 kg/sem.'],['500','Normal, −0,5 kg/sem.'],['750','Rapide, −0,7 kg/sem.']]],['kcal','Calories par jour','number','kcal'],['sess','Séances par semaine','select',[['3','3'],['4','4'],['5','5'],['6','6']]]];
 function renderProfile(){
   const p=st.profile;
   if(!$('pForm').dataset.on){$('pForm').dataset.on=1;
-    $('pForm').innerHTML=PF.map(([k,l,t,o])=>`<div class="row"><label for="f_${k}">${l}</label>${t==='select'?`<select id="f_${k}" data-k="${k}">${o.map(([v,x])=>`<option value="${v}">${x}</option>`).join('')}</select>`:`<input id="f_${k}" data-k="${k}" type="number" inputmode="${t==='decimal'?'decimal':'numeric'}" step="${t==='decimal'?'0.1':'1'}" placeholder="–"><span class="u">${o}</span>`}</div>`).join('');
+    $('pForm').innerHTML=PF.map(([k,l,t,o])=>`<div class="row"><label for="f_${k}">${l}</label>${t==='select'?`<select id="f_${k}" data-k="${k}">${o.map(([v,x])=>`<option value="${v}">${x}</option>`).join('')}</select>`:`<input id="f_${k}" data-k="${k}" type="number" inputmode="${t==='decimal'?'decimal':'numeric'}" step="${t==='decimal'?'0.1':'1'}" placeholder="${k==='kcal'?'Auto':'–'}"><span class="u">${o}</span>`}</div>`).join('');
     $('pForm').onchange=e=>{const k=e.target.dataset.k;if(!k)return;p[k]=e.target.value;if(k==='w'&&+p.w){st.weights=st.weights.filter(x=>x.d!==today());st.weights.push({d:today(),kg:+p.w})}persist();renderAll()};
   }
-  PF.forEach(([k])=>{const el=$('f_'+k);if(document.activeElement!==el)el.value=p[k]??''});
+  PF.forEach(([k])=>{const el=$('f_'+k);if(document.activeElement!==el)el.value=p[k]??(k==='sess'?'4':'')});
   const h=(+p.h||0)/100,w=+p.w||0,bmi=h&&w?(w/h/h).toFixed(1).replace('.',','):'–';
   const ws=st.weights.slice().sort((a,b)=>a.d<b.d?-1:1);const start=ws[0]?.kg||w,lost=start&&w?Math.round((start-w)*10)/10:0;
-  const weeks=w&&+p.goal&&w>+p.goal?Math.ceil((w-+p.goal)/(+p.def/7700*7)):null;
+  const weeks=w&&+p.goal&&w>+p.goal?Math.ceil((w-+p.goal)/(deficit()/7700*7)):null;
   $('pStats').innerHTML=[[fmt(target()),'kcal par jour'],[protGoal()+' g','protéines par jour'],[bmi,'IMC'],[weeks?weeks+' sem.':'–','jusqu\'à l\'objectif']].map(([b,s])=>`<div class="card"><b>${b}</b><span>${s}</span></div>`).join('');
   $('wInfo').textContent=ws.length?(lost>0?`−${String(lost).replace('.',',')} kg depuis le ${fromKey(ws[0].d).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}`:'Première pesée enregistrée'):'Aucune pesée';
   $('wList').innerHTML=ws.slice().reverse().slice(0,6).map(x=>`<div class="row"><span class="main t">${fromKey(x.d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}</span><span class="v"><b>${String(x.kg).replace('.',',')}</b> kg</span><button class="link" data-wd="${x.d}" aria-label="Supprimer" style="color:var(--sub);min-width:32px">✕</button></div>`).join('');
